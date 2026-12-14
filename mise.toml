@@ -1,6 +1,6 @@
 [tools]
 bun = "latest"
-node = "24"
+node = "26"
 
 [tasks.ob]
 run = "bun --no-env-file src/ob.ts"
