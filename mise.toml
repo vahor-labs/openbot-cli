@@ -1,0 +1,5 @@
+[tools]
+bun = "latest"
+
+[tasks.ob]
+run = "bun --no-env-file ob.ts"
