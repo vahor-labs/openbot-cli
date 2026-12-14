@@ -10,6 +10,7 @@ import { native } from "./commands/native";
 import { run } from "./commands/run";
 import { status } from "./commands/status";
 import { thread } from "./commands/thread";
+import { args, fail } from "./output";
 
 async function main([command, ...args]: string[]) {
   if (!command || ["help", "--help", "-h"].includes(command))
@@ -46,8 +47,7 @@ async function main([command, ...args]: string[]) {
 }
 
 try {
-  process.exitCode = (await main(process.argv.slice(2))) ?? 0;
+  process.exitCode = (await main(args)) ?? 0;
 } catch (error) {
-  console.error("ob:", error instanceof Error ? error.message : error);
-  process.exitCode = 1;
+  fail(error);
 }

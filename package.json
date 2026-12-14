@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "bun build.ts",
     "check": "bun database/prepare.ts && tsc --noEmit --runExternalCode"
   },
   "dependencies": {

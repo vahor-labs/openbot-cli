@@ -1,7 +1,8 @@
 import { agents, forward } from "../openbot";
+import { json } from "../output";
 
 export async function list(args: string[]) {
-  if (args.length) return forward(["list", ...args]);
+  if (json || args.length) return forward(["list", ...args]);
   const rows = (await agents()).sort((a, b) => a.name.localeCompare(b.name));
   if (!rows.length) return console.log("No agents available.");
 

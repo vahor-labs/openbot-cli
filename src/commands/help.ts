@@ -1,3 +1,4 @@
+import { success } from "../output";
 import { configHelp } from "./config";
 import { historyHelp } from "./history";
 import { threadHelp } from "./thread";
@@ -7,7 +8,7 @@ const usage = `Choose a command
   ob run <agent> <message|-> [--json]         Queue in the main chat and return
   ob ask <agent> <message|-> [--json]         Send in the main chat and wait for an answer
   ob status <agent> <deliveryId> [--json]     Check one delivery without sending again
-  ob last <agent>                             Check this machine's last plain run
+  ob last <agent> [--json]                             Check this machine's last plain run
 
 Separate conversations
   ob thread new <agent> <title> <message|->   Start a new thread with its first message
@@ -21,7 +22,7 @@ Settings and profiles
   ob agent prompt <name> [description|-]      Read, or replace if a description is given
   ob agent edit <name>                        Edit interactively in $EDITOR
 
-Use - for stdin. Threads and history accept --json. See ob help <command>.
+Use - for stdin. All commands accept --json. Check ok and exitCode. See ob help <command>.
 For automation, save deliveryId from run --json or threadId from thread new --json.
 A thread receipt is not the final answer. Read it with history --thread.
 Never use agent new-chat to create a thread. It resets the main chat context.`;
@@ -29,7 +30,7 @@ Never use agent new-chat to create a thread. It resets the main chat context.`;
 const deliveryHelp = `ob run <agent> <message|-> [--id <retry-key>] [--json]
 ob ask <agent> <message|-> [--id <retry-key>] [--timeout 30m] [--json]
 ob status <agent> <deliveryId> [--json]
-ob last <agent>
+ob last <agent> [--json]
 
 run queues in the main chat. ask is run --wait. Without arguments, run lists agents.
 For automation, save deliveryId from run --json. Only plain run updates last.
@@ -38,27 +39,32 @@ Exit 3 needs human input in OpenBot. Exit 4 means the wait timed out.
 Use a stable --id only for retries of the same request within 24 hours.`;
 
 export function help(command?: string) {
+  const help = helpText(command);
+  success({ help }, help);
+}
+
+function helpText(command?: string) {
   switch (command) {
     case "thread":
-      return console.log(threadHelp);
+      return threadHelp;
     case "history":
-      return console.log(historyHelp);
+      return historyHelp;
     case "config":
-      return console.log(configHelp);
+      return configHelp;
     case "run":
     case "ask":
     case "status":
     case "last":
-      return console.log(deliveryHelp);
+      return deliveryHelp;
     case "agent":
-      return console.log(`ob agent create <name> <description|->
+      return `ob agent create <name> <description|->
 ob agent prompt <name> [description|-]
 ob agent edit <name>
 
 Read with prompt <name>. Supplying a description replaces it. Use edit interactively.
 These requests go to the configured manager and appear in chat. Never include secrets.
-For a separate conversation use ob thread new. agent new-chat resets the main context.`);
+For a separate conversation use ob thread new. agent new-chat resets the main context.`;
     default:
-      return console.log(usage);
+      return usage;
   }
 }

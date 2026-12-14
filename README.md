@@ -14,6 +14,7 @@ Enable **Local scripts** for the agents you want to call. From this checkout:
 mise install
 mise x -- bun install --frozen-lockfile
 mise x -- bun check
+mise x -- bun run build
 mise run ob -- --help
 mkdir -p ~/.local/bin
 ln -s "$PWD/src/ob.ts" ~/.local/bin/ob
@@ -27,6 +28,8 @@ Each command lives in `src/commands/`. Run `bun fmt` and `bun check` before comm
 The check script prepares an empty SQLite schema from `database/schema.sql` and
 uses TypeScript's content mapper support to check the [Reylo](https://reylo.dev)
 queries in `src/queries/`. It never reads live conversations.
+Run `bun run build` after changing the history worker, SQL queries or Reylo version.
+History and thread listing reuse the resulting `dist/history` bundle.
 
 ## Connection
 
@@ -67,6 +70,24 @@ ob native list --help          # Show the upstream CLI options
 Plain `ob run` with an agent and task saves only the latest delivery ID per agent
 reference under `$XDG_STATE_HOME/openbot` (default `~/.local/state/openbot`).
 Native options such as `--wait` and `--json` pass through without changing that ID.
+
+## JSON and exit codes
+
+Use `--json` before or after a command to get one object on stdout. Check `ok`
+and `exitCode`. Failures include an `error` string. A successful status lookup
+can still describe work in progress, so check `status` too.
+
+```json
+{ "ok": false, "exitCode": 2, "error": "Usage: ob last <agent>" }
+```
+
+Exit codes follow OpenBot. 0 means success, 1 means failure, 2 means invalid
+arguments, 3 requires human input, 4 means the wait timed out and 5 means the
+agent or server is unavailable. SSH can return its own error code.
+
+If upgrading from raw arrays, read `.messages[]` for `ob history --json` and
+`.threads[]` for `ob thread list --json`. Agent listings use `.agents[]`.
+Use `ob agent prompt "$agent" --json` to read `.description` without changing it.
 
 ## Choosing a command for automation
 

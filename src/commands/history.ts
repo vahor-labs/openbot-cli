@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { historyRows } from "../openbot";
+import { CliError, json, success } from "../output";
 
 export const historyHelp = `ob history <agent> [--thread <threadId>] [-n COUNT | --all] [--answers] [--json]
 
@@ -16,7 +17,6 @@ export async function history(args: string[]) {
       n: { type: "string" },
       all: { type: "boolean" },
       answers: { type: "boolean" },
-      json: { type: "boolean" },
     },
   });
   const count = values.n ?? "20";
@@ -26,7 +26,7 @@ export async function history(args: string[]) {
     (values.all && values.n !== undefined) ||
     !/^[1-9]\d{0,8}$/.test(count)
   ) {
-    throw new Error(historyHelp);
+    throw new CliError(historyHelp);
   }
 
   const result = await historyRows(positionals[0], [
@@ -35,9 +35,9 @@ export async function history(args: string[]) {
     values.answers ? "1" : "0",
     values.thread ?? "",
   ]);
-  if (values.json) return console.log(result.trim());
   const messages: { createdAt: string; author: string; text: string }[] =
     JSON.parse(result);
+  if (json) return success({ messages });
   for (const message of messages) {
     const time = new Date(message.createdAt)
       .toLocaleString("sv-SE")

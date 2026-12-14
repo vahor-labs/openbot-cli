@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
+import { CliError, fail } from "./output";
 
 const directory = join(
   process.env.XDG_CONFIG_HOME || join(homedir(), ".config"),
@@ -31,7 +32,7 @@ type Config = z.infer<typeof schema>;
 function parseConfig(value: unknown): Config {
   const result = schema.safeParse(value);
   if (!result.success)
-    throw new Error(
+    throw new CliError(
       `Invalid config in ${file}\n${z.prettifyError(result.error)}`,
     );
   return result.data;
@@ -46,10 +47,11 @@ async function loadConfig() {
 }
 
 export const config = await loadConfig().catch((error) => {
-  const reason =
-    error instanceof SyntaxError ? `Invalid JSON in ${file}` : error.message;
-  console.error("ob:", reason);
-  process.exit(1);
+  fail(
+    error instanceof SyntaxError
+      ? new CliError(`Invalid JSON in ${file}`)
+      : error,
+  );
 });
 
 export async function saveConfig(input: Config) {

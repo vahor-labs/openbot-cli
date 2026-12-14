@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { config } from "../config";
 import { agentRequest, forward } from "../openbot";
+import { CliError, json, success } from "../output";
 
 async function edit(original: string) {
   const directory = await mkdtemp(join(tmpdir(), "ob-"));
@@ -12,7 +13,7 @@ async function edit(original: string) {
     const editor = process.env.EDITOR || "vi";
     const code = await Bun.spawn([editor, file], {
       stdin: "inherit",
-      stdout: "inherit",
+      stdout: json ? 2 : "inherit",
       stderr: "inherit",
     }).exited;
     if (code !== 0) throw new Error("Editor exited without saving.");
@@ -34,7 +35,7 @@ async function request(
     description !== undefined &&
     (!description.trim() || description.length > 2000)
   ) {
-    throw new Error("Expected a description of 1–2000 characters.");
+    throw new CliError("Expected a description of 1–2000 characters.");
   }
 
   const instruction = {
@@ -67,24 +68,32 @@ export async function agent(args: string[]) {
   if (!["create", "prompt", "edit"].includes(action))
     return forward(["agent", ...args]);
   if (
+    args.some((arg) => arg !== "-" && arg.startsWith("-")) ||
     !name?.trim() ||
     name.length > 80 ||
     extra.length ||
     (action === "create" && prompt === undefined) ||
     (action === "edit" && prompt !== undefined)
   ) {
-    throw new Error("Invalid profile arguments. See ob agent --help.");
+    throw new CliError("Invalid profile arguments. See ob agent --help.");
   }
 
+  let description;
   if (prompt === undefined) {
     const original = await request("read", name);
-    if (action === "prompt") return console.log(original);
+    if (action === "prompt")
+      return success({ name, description: original }, original);
     const updated = await edit(original);
-    if (updated === original) return;
-    await request("replace", name, updated, original);
+    if (updated === original)
+      return success({ name, description: original, changed: false });
+    description = await request("replace", name, updated, original);
   } else {
     const text = prompt === "-" ? (await Bun.stdin.text()).trimEnd() : prompt;
-    await request(action === "create" ? "create" : "replace", name, text);
+    description = await request(
+      action === "create" ? "create" : "replace",
+      name,
+      text,
+    );
   }
-  console.log("Saved " + name);
+  success({ name, description }, "Saved " + name);
 }

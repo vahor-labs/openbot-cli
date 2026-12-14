@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import { config } from "../config";
 import { agentRequest, historyRows } from "../openbot";
+import { CliError, json, success } from "../output";
 
 export const threadHelp = `ob thread new <agent> <title> <message|-> [--json]
     Start a separate conversation with a self-contained first message.
@@ -26,17 +27,16 @@ async function threads(agent: string): Promise<Thread[]> {
 }
 
 export async function thread(args: string[]) {
-  const { positionals, values } = parseArgs({
+  const { positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { json: { type: "boolean" } },
   });
   const [action, agent, target, message] = positionals;
-  if (!agent?.trim()) throw new Error(threadHelp);
+  if (!agent?.trim()) throw new CliError(threadHelp);
 
   if (action === "list" && positionals.length === 2) {
     const rows = await threads(agent);
-    if (values.json) return console.log(JSON.stringify(rows));
+    if (json) return success({ threads: rows });
     if (!rows.length) return console.log("No agent-created threads.");
     for (const row of rows) {
       console.log(
@@ -51,12 +51,12 @@ export async function thread(args: string[]) {
     positionals.length !== 4 ||
     !target.trim()
   ) {
-    throw new Error(threadHelp);
+    throw new CliError(threadHelp);
   }
   if (action === "new" && target.length > 120)
-    throw new Error("Title exceeds 120 characters.");
+    throw new CliError("Title exceeds 120 characters.");
   const text = (message === "-" ? await Bun.stdin.text() : message).trim();
-  if (!text) throw new Error("A non-empty message is required.");
+  if (!text) throw new CliError("A non-empty message is required.");
 
   if (action === "send" && config.history === "on") {
     const rows = await threads(agent);
@@ -87,9 +87,8 @@ export async function thread(args: string[]) {
   ) {
     throw new Error("Unconfirmed thread. Check OpenBot before retrying.");
   }
-  if (values.json)
-    return console.log(JSON.stringify({ threadId: taskId, title }));
-  console.log(
+  success(
+    { threadId: taskId, title },
     `${action === "new" ? "Started" : "Sent"}  ·  ${title}\nThread  ${taskId}`,
   );
 }

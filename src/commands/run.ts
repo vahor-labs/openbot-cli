@@ -1,6 +1,7 @@
 import { mkdir, rename } from "node:fs/promises";
 import { dirname } from "node:path";
 import { agents, forward, native, receipt } from "../openbot";
+import { json } from "../output";
 
 async function queue(agent: string, task: string) {
   const result = await native(["run", agent, task, "--json"]);
@@ -19,6 +20,7 @@ async function queue(agent: string, task: string) {
 
 export async function run(args: string[]) {
   const [agent, task] = args;
+  if (json) return forward(agent ? ["run", ...args] : ["list"]);
   if (!agent) {
     const names = (await agents()).map((a) => a.name).sort();
     if (!names.length) return console.log("No agents available.");

@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { config } from "./config";
+import { CliError, json, success } from "./output";
 
 const defaultCLI =
   !config.host && process.platform === "darwin"
@@ -24,7 +25,14 @@ function command(args: string[]) {
   ];
 }
 
-export function forward(args: string[]) {
+export async function forward(args: string[]) {
+  if (json) {
+    const output = await native(["--json", ...args]);
+    const data = JSON.parse(output);
+    if (args.includes("--help") && data.error)
+      return success({ help: data.error });
+    return success(data);
+  }
   return Bun.spawn(command([cli, ...args]), {
     stdin: "inherit",
     stdout: "inherit",
@@ -36,14 +44,29 @@ async function capture(args: string[], input?: string) {
   const child = Bun.spawn(command(args), {
     stdin: input === undefined ? "inherit" : Buffer.from(input),
     stdout: "pipe",
-    stderr: "inherit",
+    stderr: "pipe",
   });
-  const output = await new Response(child.stdout).text();
-  const code = await child.exited;
+  const [output, stderr, code] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
   if (code !== 0) {
-    if (output) process.stderr.write(output);
-    process.exit(code);
+    let details;
+    try {
+      details = output && args.includes("--json") ? JSON.parse(output) : {};
+    } catch {
+      throw new CliError("Invalid error response from OpenBot.", code);
+    }
+    const reason =
+      details.error ||
+      details.state ||
+      details.status ||
+      stderr.trim() ||
+      "OpenBot failed";
+    throw new CliError(reason, code, details);
   }
+  if (stderr && !json) process.stderr.write(stderr);
   return output;
 }
 
@@ -61,10 +84,11 @@ export async function agentRequest(
   const input = `${instruction} JSON only: requestId="${id}" and ${fields} or error.
 ${JSON.stringify(data)}`;
 
-  const output = await native(["run", agent, "-", "--wait"], input);
+  const output = await native(["run", agent, "-", "--wait", "--json"], input);
   let result;
   try {
-    result = JSON.parse(output);
+    const delivery = JSON.parse(output);
+    result = JSON.parse(delivery.answer);
   } catch {
     throw new Error(
       "The agent did not return JSON. Check the conversation in OpenBot before retrying.",
@@ -96,16 +120,14 @@ export async function historyRows(ref: string, args: string[]) {
     (a) => a.id === ref || a.name.toLowerCase() === ref.toLowerCase(),
   );
   if (matches.length !== 1)
-    throw new Error("Unknown or ambiguous agent. Check ob list.");
+    throw new CliError("Unknown or ambiguous agent. Check ob list.", 5);
 
-  const { default: reylo } = await import("reylo/esbuild");
-  const build = await Bun.build({
-    entrypoints: [join(import.meta.dir, "history.ts")],
-    target: "bun",
-    plugins: [reylo()],
-    minify: true,
-  });
-  const script = await build.outputs[0].text();
+  const bundle = Bun.file(join(import.meta.dir, "../dist/history"));
+  if (!(await bundle.exists()))
+    throw new Error(
+      "Missing history bundle. Run bun run build in the ob checkout.",
+    );
+  const script = await bundle.text();
   return capture(["-", matches[0].id, ...args], script);
 }
 

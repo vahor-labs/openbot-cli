@@ -8,5 +8,5 @@
     "skipLibCheck": true
   },
   "contentMappers": [{ "package": "reylo" }],
-  "include": ["src", "database/prepare.ts"]
+  "include": ["src", "build.ts", "database/prepare.ts"]
 }
