@@ -1,0 +1,4 @@
+direct_url: sqlite:./node_modules/openbot-schema.sqlite
+env: []
+js:
+  drivers: ["bun:sqlite"]

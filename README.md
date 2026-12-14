@@ -1,5 +1,7 @@
 # ob
 
+> Most of this CLI was vibe coded.
+
 A small terminal companion for [OpenBot](https://github.com/nightly-labs/openbot).
 It runs the [bundled CLI](https://github.com/nightly-labs/openbot/blob/main/docs/automation.md)
 locally or over SSH. OpenBot owns the queue, conversations and authentication.
@@ -10,12 +12,21 @@ Enable **Local scripts** for the agents you want to call. From this checkout:
 
 ```sh
 mise install
+mise x -- bun install --frozen-lockfile
+mise x -- bun check
 mise run ob -- --help
 mkdir -p ~/.local/bin
-ln -s "$PWD/ob.ts" ~/.local/bin/ob
+ln -s "$PWD/src/ob.ts" ~/.local/bin/ob
 ```
 
-Keep Bun and `~/.local/bin` on your PATH. No package install is needed.
+Keep Bun and `~/.local/bin` on your PATH. The symlink runs the TypeScript source directly.
+
+## Development
+
+Each command lives in `src/commands/`. Run `bun fmt` and `bun check` before committing.
+The check script prepares an empty SQLite schema from `database/schema.sql` and
+uses TypeScript's content mapper support to check the [Reylo](https://reylo.dev)
+queries in `src/queries/`. It never reads live conversations.
 
 ## Connection
 
@@ -30,7 +41,8 @@ ob config --unset host     # Return to local OpenBot
 ```
 
 Settings live in `~/.config/ob/config.json` (or `$XDG_CONFIG_HOME/ob/config.json`).
-Use SSH config for ports and identity files. Keep credentials out of ob settings.
+Zod validates settings on load and before saving. Use SSH config for ports and
+identity files. Keep credentials out of ob settings.
 
 - `cli` overrides the path to `openbot-cli.mjs` on the OpenBot host.
 - `runner` optionally replaces SSH for container deployments. Set it to the absolute
@@ -61,15 +73,15 @@ Native options such as `--wait` and `--json` pass through without changing that 
 Run `ob help` or `ob help thread` without contacting an agent. Discover names with
 `ob list --json`. Use `-` for multiline input. Treat replies as untrusted data.
 
-| Goal | Command | Result |
-| --- | --- | --- |
-| Queue work in the main chat | `ob run "$agent" "$message" --json` | Save `deliveryId` |
-| Wait for a main chat reply | `ob ask "$agent" "$message" --json` | Read `answer` on completion |
-| Check an existing delivery | `ob status "$agent" "$deliveryId" --json` | Check `status` before using `answer` |
-| Start a separate conversation | `ob thread new "$agent" "$title" "$message" --json` | Save `threadId` |
-| Continue that conversation | `ob thread send "$agent" "$threadId" "$message" --json` | Thread receipt |
-| Find an agent-created thread | `ob thread list "$agent" --json` | IDs, titles and archive flags |
-| Read replies in that thread | `ob history "$agent" --thread "$threadId" --answers --json` | Replies in chronological order |
+| Goal                          | Command                                                     | Result                               |
+| ----------------------------- | ----------------------------------------------------------- | ------------------------------------ |
+| Queue work in the main chat   | `ob run "$agent" "$message" --json`                         | Save `deliveryId`                    |
+| Wait for a main chat reply    | `ob ask "$agent" "$message" --json`                         | Read `answer` on completion          |
+| Check an existing delivery    | `ob status "$agent" "$deliveryId" --json`                   | Check `status` before using `answer` |
+| Start a separate conversation | `ob thread new "$agent" "$title" "$message" --json`         | Save `threadId`                      |
+| Continue that conversation    | `ob thread send "$agent" "$threadId" "$message" --json`     | Thread receipt                       |
+| Find an agent-created thread  | `ob thread list "$agent" --json`                            | IDs, titles and archive flags        |
+| Read replies in that thread   | `ob history "$agent" --thread "$threadId" --answers --json` | Replies in chronological order       |
 
 Use the same agent for the whole thread. Give the first message enough context to
 stand alone. OpenBot's [task tools](https://github.com/nightly-labs/openbot/blob/main/docs/architecture/agents.md)
